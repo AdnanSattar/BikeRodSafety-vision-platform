@@ -1,0 +1,28 @@
+# RodSafe - GPU Support Override
+# ============================================================================
+# Use with: docker compose -f docker-compose.yml -f docker-compose.gpu.yml up
+#
+# Prerequisites:
+#   - NVIDIA GPU
+#   - nvidia-container-toolkit installed
+#   - Docker configured for GPU access
+#
+# NOTE: This requires rebuilding with GPU=true:
+#   docker compose -f docker-compose.yml -f docker-compose.gpu.yml build --build-arg GPU=true
+# ============================================================================
+
+services:
+  backend:
+    build:
+      context: ./backend
+      args:
+        GPU: "true"
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+    environment:
+      - DEVICE=cuda

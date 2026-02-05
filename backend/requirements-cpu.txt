@@ -1,0 +1,36 @@
+# RodSafe Backend Dependencies (CPU-optimized, ~3GB vs 20GB)
+# Install with: pip install -r requirements-cpu.txt
+# ============================================================
+
+# Web Framework
+fastapi>=0.109.0
+uvicorn[standard]>=0.27.0
+python-multipart>=0.0.6
+
+# Data Validation
+pydantic>=2.5.0
+pydantic-settings>=2.1.0
+
+# ML Frameworks (CPU-only - MUCH smaller!)
+# PyTorch CPU-only: ~2GB instead of ~8GB
+--extra-index-url https://download.pytorch.org/whl/cpu
+torch>=2.1.0
+torchvision>=0.16.0
+
+# YOLO
+ultralytics>=8.1.0
+
+# ONNX Runtime (CPU version)
+onnxruntime>=1.16.0
+
+# Image/Video Processing
+opencv-python-headless>=4.9.0
+numpy>=1.24.0
+pillow>=10.0.0
+
+# Configuration
+python-dotenv>=1.0.0
+pyyaml>=6.0.0
+
+# Logging
+python-json-logger>=2.0.0

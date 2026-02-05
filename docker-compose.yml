@@ -1,0 +1,116 @@
+# RodSafe - Docker Compose Configuration
+# ============================================================================
+# Production-grade setup for Bike Safety Rod Detection System
+#
+# Usage:
+#   docker compose up --build              # Start backend + frontend
+#   docker compose --profile full up       # Start with nginx reverse proxy
+#   docker compose up -d                   # Run in detached mode
+#   docker compose down                    # Stop all services
+#
+# GPU Support (requires nvidia-container-toolkit):
+#   docker compose -f docker-compose.yml -f docker-compose.gpu.yml up
+# ============================================================================
+
+services:
+  # --------------------------------------------------------------------------
+  # Backend - FastAPI with YOLOv8 inference
+  # --------------------------------------------------------------------------
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+      target: production
+    container_name: rodsafe-backend
+    restart: unless-stopped
+    environment:
+      - MODEL_PATH=/app/ml-assets/models/best.pt
+      - MODEL_FORMAT=${MODEL_FORMAT:-auto}
+      - DEVICE=${DEVICE:-auto}
+      - CONFIDENCE_THRESHOLD=${CONFIDENCE_THRESHOLD:-0.25}
+      - IOU_THRESHOLD=${IOU_THRESHOLD:-0.45}
+      - IMAGE_SIZE=${IMAGE_SIZE:-640}
+      - FORCE_FP32=${FORCE_FP32:-true}
+      - LOG_LEVEL=${LOG_LEVEL:-INFO}
+      - LOG_FORMAT=${LOG_FORMAT:-json}
+      - DEBUG=${DEBUG:-false}
+      - CORS_ORIGINS=${CORS_ORIGINS:-["*"]}
+      - MAX_UPLOAD_SIZE_MB=${MAX_UPLOAD_SIZE_MB:-100}
+    volumes:
+      - ./ml-assets:/app/ml-assets:ro
+    ports:
+      - "${BACKEND_PORT:-8000}:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/v1/health')"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+    networks:
+      - rodsafe-network
+
+  # --------------------------------------------------------------------------
+  # Frontend - Next.js Application
+  # --------------------------------------------------------------------------
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        - NEXT_PUBLIC_API_URL=${NEXT_PUBLIC_API_URL:-http://localhost:8000}
+    container_name: rodsafe-frontend
+    restart: unless-stopped
+    environment:
+      - NODE_ENV=production
+    ports:
+      - "${FRONTEND_PORT:-3000}:3000"
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:3000"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+    networks:
+      - rodsafe-network
+
+  # --------------------------------------------------------------------------
+  # Nginx Reverse Proxy (optional, use --profile full)
+  # --------------------------------------------------------------------------
+  nginx:
+    image: nginx:1.25-alpine
+    container_name: rodsafe-nginx
+    restart: unless-stopped
+    profiles:
+      - full
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+    ports:
+      - "${NGINX_PORT:-80}:80"
+    depends_on:
+      - backend
+      - frontend
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:80/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 5s
+    networks:
+      - rodsafe-network
+
+# ----------------------------------------------------------------------------
+# Networks
+# ----------------------------------------------------------------------------
+networks:
+  rodsafe-network:
+    driver: bridge
+
+# ----------------------------------------------------------------------------
+# Named Volumes (optional, for persistent temp storage)
+# ----------------------------------------------------------------------------
+volumes:
+  backend-temp:
+    driver: local
